@@ -92,6 +92,14 @@ Send updates as they happen. They all go into the same incident note.
 - "Splunk dashboard for payments: https://..."
 - Later: "What's the link for the TLM portal?"
 
+### Talk something through without saving it
+
+Say `/discussion-mode`, or start with "let's discuss" or "don't save this". Sidekick reads your notes and talks the problem through, but writes nothing for the rest of the chat, even if you state new facts along the way.
+
+- "Let's discuss whether we should raise the connection pool or fix the query"
+- Later, when you want it kept: "save the outcome". It drafts a short summary and files it only after you approve it, or files the summary you write yourself.
+- End the chat without saving and nothing was recorded.
+
 ### Housekeeping
 
 - "Plan this month"
@@ -108,6 +116,7 @@ Put exports from OneNote, Confluence, Word, email, or tickets into `_staging/` (
 - **Follow your company's data policy.** Check whether you are allowed to keep work notes locally or in a git repo, and don't push your notes to a public remote.
 - **Include ticket IDs and exact error text.** They make future searches fast and accurate. Sidekick keeps them word for word.
 - **Write the way you talk.** Words like "next Friday" or "mid-month" are turned into real dates.
+- **Expect a question when something is unclear.** If what you send is missing a detail that matters later, Sidekick asks instead of saving a half-note. Say "save it" or "don't know" to file it anyway, with `TBD` where the gap is. It checks once more before the chat ends about anything still unanswered.
 - **Nothing is deleted.** Old notes are moved to `90-Archive/`. Everyday questions use the indexes. Say "check archive" to search older notes.
 - **Archive the example incident** that setup creates once you have real ones.
 - **Keep one Sidekick per person.** It is built around one person's role, systems, and preferences.

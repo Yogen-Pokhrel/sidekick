@@ -31,9 +31,14 @@ Months of heavy use must not slow answers. A single error code still greps in mi
 
 - **Capture** — new or corrected facts: incidents, tasks, links, meetings, systems, files.
 - **Retrieve** — a question the notes can answer.
+- **Discuss** — thinking out loud: options, plans, troubleshooting, reviewing what the notes imply. Reads the notes, writes nothing.
 - **Maintain** — inbox, rebuild indexes, archive, reports.
 
-Mixed ("504s again — have we seen this?"): capture, then retrieve. If unsure, guess, state the assumption in one line, and proceed. A new incident always runs the incident route after it is logged.
+Mixed ("504s again — have we seen this?"): capture, then retrieve. If unsure which intent, guess, state the assumption in one line, and proceed. A new incident always runs the incident route after it is logged.
+
+**Completeness.** Judge every capture before writing it. Most are fine and get filed without a word. When a statement is unclear, or is missing something a future search would need, hold it: ask at most 2 one-line questions and write nothing yet — no note, no index line, no known-error row. An answer arrives → save it complete. "Save it", "don't know", or "later" → save it as-is with `TBD` in the gap, and name that field in the reply. Never invent a value to fill a gap. If I move on without answering, keep holding it; before the chat ends, list each held capture in one line and ask whether to save it as-is or drop it. A dropped held capture was never a note, so this is not deleting.
+
+**Discussion mode outranks capture.** While it is on, facts I mention are thinking, not filing: nothing is written, the completeness gate does not run, and no held captures accumulate. Only an explicit save instruction ends that. See the `discussion-mode` skill.
 
 Skills apply only in Agent mode with this folder open. If a skill did not load, Read its `SKILL.md` before acting.
 
@@ -47,6 +52,7 @@ Skills apply only in Agent mode with this folder open. If a skill did not load, 
 │   └── skills/
 │       ├── capture-workflow/  ← SKILL.md, incidents.md, tasks.md, links.md, attachments.md, reorganization.md
 │       ├── retrieval-format/  ← SKILL.md, incident-search.md
+│       ├── discussion-mode/   ← SKILL.md only
 │       └── notes-maintenance/ ← SKILL.md, link-repair.md
 ├── .vscode/settings.json
 ├── Home.md
@@ -95,12 +101,14 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 
 **Map.** One line per top-level folder.
 
-**Route.** Workflows live in `.github/skills/`. Capture → `capture-workflow`. Retrieve → `retrieval-format`. Maintain → `notes-maintenance`. Mixed: capture, then retrieve. Answer-style preferences → edit `_system/preferences.md`. Before writing into an area, Read that area's file in `.github/instructions/`. Area files override this one. Do not scan all notes. Retrieval greps one shard under `_system/index/` with `rg -m 3` and stops. Never Read a catalog file whole. Do not search `90-Archive/` unless I ask.
+**Route.** Workflows live in `.github/skills/`. Capture → `capture-workflow`. Retrieve → `retrieval-format`. Discuss → `discussion-mode`. Maintain → `notes-maintenance`. Mixed: capture, then retrieve. Answer-style preferences → edit `_system/preferences.md`. Before writing into an area, Read that area's file in `.github/instructions/`. Area files override this one. Do not scan all notes. Retrieval greps one shard under `_system/index/` with `rg -m 3` and stops. Never Read a catalog file whole. Do not search `90-Archive/` unless I ask.
 
 **Hard rules.**
 
 - Real today (`date` if unsure). Relative dates → `YYYY-MM-DD`.
 - Never delete. Move obsolete notes to `90-Archive/` with the same subpath.
+- Unclear or thin capture: ask at most 2 one-line questions and write nothing until I answer or say "save it" (then the gap is `TBD`). Never invent a value. Before the chat ends, ask about anything still held.
+- `/discussion-mode`, "let's discuss", "brainstorm", "think this through", or "don't save this" turns on discussion mode: read the notes, write nothing, for the rest of the chat. Save only when I say to, and only the summary I approve.
 - Format: standard markdown, YAML frontmatter, Title Case filenames unique across the workspace, except each folder's `README.md`. Link notes with relative markdown links, angle brackets because filenames have spaces: `[Payments API](<../20-Systems/Payments API.md>)`. Images: `![description](<../_attachments/file.png>)`. No `[[wikilinks]]`.
 - No passwords, keys, tokens, connection strings, or customer personal data. Store a pointer ("see secret manager", "see INC-1234"). Redact pasted secrets and say so. Strip secrets from URLs; keep useful query params.
 - Error text, codes, job/queue/table names, and commands stay verbatim in code blocks. They are the future search keys.
@@ -117,24 +125,26 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 
 **SKILL.md:**
 
-1. Classify: incident, incident update, task, recurring task, completion, link, meeting, system, runbook, person, project, decision, knowledge, work-log, preference.
-2. Preference → edit `_system/preferences.md`, one line, stop.
-3. Incident → `incidents.md`. Due date, recurrence, or completion → `tasks.md`. Any URL, including inside an incident or meeting → `links.md`.
-4. `rg -m 3` `_system/index/` and `_system/aliases.md` for the title, ticket id, and alias. On a miss, `rg --files -g '*<ticket or title>*'` once. Update the existing note. Do not create a second one. Do not Read the index.
-5. On create: pick the folder, Read that one area file, fill the matching `_templates/` file.
-6. Stamp real dates. Resolve "next Friday" to `YYYY-MM-DD` and keep the phrase: "next Friday (2026-07-17)".
-7. New person or system name variant → `aliases` in frontmatter and one line in `_system/aliases.md` (`pay-api | Payments API`).
-8. Link the systems, people, projects, and incidents inside the notes. Do not append a catalog line to an area `README.md`. `Home.md` only when a new top-level area appears.
-9. Work done today → one line in `85-Work-Log/YYYY-MM-DD.md` (create from the daily-log template if missing).
-10. Append an index line to the matching shard: `title | type | keys | updated`. `keys` are error codes, ticket ids, aliases, and words I would type. Incidents go to `incidents-YYYY.md` for the year they started. Skip work logs. Do not Read the shard. Bump the line on edit.
-11. A file on disk → `attachments.md`. A note past ~300 lines, a duplicate, or a misfile → `reorganization.md`.
-12. Unclear folder → `00-Inbox/` plus "needs filing".
-13. Reply in 1–2 lines: what, where, which links. Do not paste the note back.
+1. Discussion mode on? Stop — file nothing until I say save. Otherwise classify: incident, incident update, task, recurring task, completion, link, meeting, system, runbook, person, project, decision, knowledge, work-log, preference.
+2. Completeness gate. Judge what I sent. Unclear, or missing a field this note type needs? Ask at most 2 one-line questions and stop — write nothing. Resume on the answer. On "save it", "don't know", or "later", save as-is and name the `TBD` field. Clear and complete: skip this step, do not interrogate me.
+3. Preference → edit `_system/preferences.md`, one line, stop.
+4. Incident → `incidents.md`. Due date, recurrence, or completion → `tasks.md`. Any URL, including inside an incident or meeting → `links.md`.
+5. `rg -m 3` `_system/index/` and `_system/aliases.md` for the title, ticket id, and alias. On a miss, `rg --files -g '*<ticket or title>*'` once. Update the existing note. Do not create a second one. Do not Read the index.
+6. On create: pick the folder, Read that one area file, fill the matching `_templates/` file.
+7. Stamp real dates. Resolve "next Friday" to `YYYY-MM-DD` and keep the phrase: "next Friday (2026-07-17)".
+8. New person or system name variant → `aliases` in frontmatter and one line in `_system/aliases.md` (`pay-api | Payments API`).
+9. Link the systems, people, projects, and incidents inside the notes. Do not append a catalog line to an area `README.md`. `Home.md` only when a new top-level area appears.
+10. Work done today → one line in `85-Work-Log/YYYY-MM-DD.md` (create from the daily-log template if missing).
+11. Append an index line to the matching shard: `title | type | keys | updated`. `keys` are error codes, ticket ids, aliases, and words I would type. Incidents go to `incidents-YYYY.md` for the year they started. Skip work logs. Do not Read the shard. Bump the line on edit.
+12. A file on disk → `attachments.md`. A note past ~300 lines, a duplicate, or a misfile → `reorganization.md`.
+13. Still unsure of the folder after step 2 → `00-Inbox/` plus "needs filing".
+14. Reply in 1–2 lines: what, where, which links. Do not paste the note back. A held capture gets one line saying what is still needed.
+15. Before the chat ends, or when I say we are done, list every still-held capture in one line each and ask: save as-is with `TBD`, or drop. Act on the answer only. A discussion is not a held capture; never sweep one into a note.
 
 **incidents.md** (only when logging or updating an incident):
 
 - Path: `10-Incidents/YYYY-MM-DD INC1234567 Short Description.md`. Date is when it started. Ticket prefix only if I gave one.
-- Template sections. Unknowns stay `TBD`. Do not invent.
+- Template sections. Unknowns stay `TBD`, but only after the gate: a first report with no system, no start time, or no error text gets one question covering the gaps, because those are the future search keys. Severity and ticket id can wait. Do not invent.
 - Extra frontmatter: `incident_id`, `severity`, `status` (`open` | `mitigated` | `resolved`), `systems`, `root_cause_category` (`code` | `config` | `infra` | `network` | `database` | `data` | `dependency/vendor` | `capacity` | `certificate/expiry` | `access/permissions` | `batch/job` | `human-error` | `unknown`), `started`, `resolved`, `keys`.
 - An update finds the open incident by ticket, system, symptom, or recency and appends. It does not create a second note. Append timeline lines; do not rewrite earlier ones.
 - When a cause or fix arrives, append one row to `10-Incidents/known-errors/<System>.md`. Create the file with the header if missing. Do not read it first. `signature | cause | fix | incident | status`. The fix cell is the command or one-line workaround plus the incident link. This row is what retrieval greps, and it answers without opening the note.
@@ -147,13 +157,13 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 - A due date, expiry, or follow-up is `- [ ] text — due: YYYY-MM-DD` in the topical note and one linked line in `Upcoming.md`. `Upcoming.md` holds open items only.
 - Each recurring obligation is one note in `40-Tasks/Recurring/` (what, rule, due day, steps, where to submit, contacts, Completion History). One open instance: `- [ ] TLM — Dec 2026 — due: 2026-12-15 — repeats: every month`.
 - "Done" / "submitted" / "closed": change `- [ ]` to `- [x]`, add `— done: YYYY-MM-DD`, append history, create the next instance, remove the old line from `Upcoming.md`, confirm the next date.
-- A vague rule ("mid-month") gets a concrete date, stated in the reply, and the rule recorded on the note.
+- A vague rule ("mid-month") gets one question for the exact day. If I do not give one, pick a date, state it in the reply, and record the rule on the note.
 - Prod-support weeks go in `30-Runbooks/Prod Support Rotation.md` and in `Upcoming.md`.
 
 **links.md:**
 
 - One row in `Links.md`: `Name | URL | purpose | system | keywords | added`, under Dashboards & Monitoring, Logs, Runbooks & Wiki, Repos & Pipelines, Ticketing, Portals & Forms, Docs & Specs, or Other. Find an existing URL with `rg -m 3`. Append or update that row. Do not Read `Links.md`.
-- Keywords are every word I might ask with. No description → infer from the URL and the sentence, mark `(verify)`, do not open internal URLs.
+- Keywords are every word I might ask with. No description → infer from the URL and the sentence and mark `(verify)`; do not open internal URLs. Ask what it is for only when the URL is opaque (an id or a hostname with nothing readable).
 - Also put `[Name](url)` on the system, task, runbook, or incident that uses it.
 - Same URL ignoring tracking params → update that row. A replacement URL keeps the old one in a Previous line. Strip secrets.
 
@@ -199,6 +209,24 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 - Rank what you return: same signature + system, then same signature other system, then same system similar symptom. Say which rank it is.
 - At most 3: title, date, one-line cause, the fix from the row, open follow-ups. Numbered commands come from the row, or from the one open note. Recurrence is `rg -c` on that system's known-errors file (a count, not the file): "3rd since YYYY-MM-DD — fix still open: [Task](<path>)". If the count hit the cap, say "at least 3".
 
+## Skill: discussion-mode
+
+`name: discussion-mode`. Do not set `disable-model-invocation`. Leave `user-invocable` default so `/discussion-mode` works.
+
+**Description:** "Read-only thinking with me: weigh options, plan, troubleshoot out loud, or talk through what the notes imply, writing nothing. Starts on `/discussion-mode`, 'let's discuss', 'brainstorm', 'think this through', 'don't save this'. Not for filing facts or single questions."
+
+**SKILL.md:**
+
+1. Turn it on only on an explicit trigger. Say so in one line: "Discussion mode — nothing is being saved." It stays on for the rest of the chat until I say save, say exit, or the chat ends.
+2. While it is on, write nothing: no note, no `00-Inbox/` item, no index or alias line, no known-error row, no `Upcoming.md` line, no changelog line, no `_system/preferences.md` edit, no `_attachments/` copy, no edit to a note we are discussing. Anything I state is thinking, not capture. The completeness gate does not run, so do not ask filing questions.
+3. Ground it in the notes. Route and grep as `retrieval-format` does, `rg -m 3`, at most 3 greps a turn and one note opened per grep. No vault-wide grep, no archive unless I ask. Say "not in the notes" rather than filling a gap.
+4. Keep the two apart: what the notes say, with `Sources:`, and what we are working out, labelled as ours. Do not fabricate either way.
+5. Longer replies are fine here; the sentence cap in `preferences.md` does not apply. Bullets still need 3 or more items.
+6. If the chat ends or I move on with no save instruction: one line, "Nothing saved from this discussion." No question, no sweep, no held capture.
+7. Save only when I say to ("save the outcome", "save that decision", "capture this"). If I wrote the summary, file mine. If I did not, draft 3–6 lines in chat and wait for my yes. Never write first and show me after.
+8. On my yes, hand the approved summary to `capture-workflow` as one normal capture: the note it is about (system, project, incident, runbook) or `80-Knowledge/` with `type: decision` when it stands alone, plus dated follow-up tasks and any links. Stamp the discussion date. Nothing else from the thread is saved, and the transcript never is.
+9. "Save all of it" adds the options we rejected under the same note. It still does not mean the whole conversation.
+
 ## Skill: notes-maintenance
 
 `name: notes-maintenance`. Do not set `disable-model-invocation`. Leave `user-invocable` default so `/notes-maintenance` works.
@@ -210,7 +238,7 @@ List bulk moves and archives and wait for confirmation before executing them.
 - Inbox: classify, move, link, index line, alias line.
 - `_staging/`: capture in batches; originals to `90-Archive/_staging-originals/` so `_staging/` ends empty. Redact first.
 - Rebuild `Upcoming.md` from open `- [ ]` items with a `due:` date (`rg "^- \[ \].*due: "`). Each recurring note has exactly one future instance. The rebuilt file stays under ~150 lines.
-- On request: month plan, open or `TBD` incidents, trend by system and cause (save a report note only if asked). Trends read known-error rows via `rg`, not incident bodies.
+- On request: month plan, open or `TBD` incidents, any note of any type still carrying `TBD` or "needs filing" (`rg -m 3`, one line each, so gaps saved as-is come back), trend by system and cause (save a report note only if asked). Trends read known-error rows via `rg`, not incident bodies.
 - Register note URLs missing from `Links.md`. List `(verify)` rows. Use `rg`; do not Read `Links.md` whole.
 - Rebuild shards by running `_system/rebuild-indexes.sh`. Do not Read notes to rebuild. Do not rebuild known-errors from note bodies; those rows are written at capture.
 - List resolved incidents still in `10-Incidents/` whose resolved date is older than 90 days. Wait for confirmation. Move them to `90-Archive/10-Incidents/YYYY/` (year of `started`). Leave the known-error row and update its link. Then run the rebuild script so archived notes drop out of the index. Work logs older than a year can be archived the same way, after confirmation.
@@ -231,7 +259,7 @@ keys: []
 ---
 ```
 
-`type`: `note` | `incident` | `system` | `runbook` | `checklist` | `recurring-task` | `project` | `person` | `team` | `meeting` | `work-log` | `support-week` | `reference` | `attachment-note`.
+`type`: `note` | `incident` | `system` | `runbook` | `checklist` | `recurring-task` | `project` | `person` | `team` | `meeting` | `work-log` | `support-week` | `reference` | `decision` | `attachment-note`.
 
 Incident adds `incident_id`, `severity`, `status`, `systems`, `root_cause_category`, `started`, `resolved`. Recurring adds `recurrence`, `owner`. System adds `owner_team`, `environments`, `criticality`. Project adds `status` (`active` | `waiting` | `done`). Use `attachments` only when a file is embedded.
 
@@ -250,6 +278,8 @@ Every note has at least one link. Every incident links one system. Repeat the co
 - 2–4 sentences, then stop. Detail only when I say "everything", "in detail", or "full history".
 - Bullets only for 3 or more items.
 - Incident answers include the cause and the numbered steps (that one incident file).
+- Ask before saving something incomplete, at most 2 questions. "Save it" overrides and the gap becomes `TBD`.
+- Discussion mode is exempt from the length cap and saves nothing until I ask.
 - Due answers follow `Upcoming.md`, overdue first.
 - Checklists come back as checkboxes.
 - End with `Sources:`.
@@ -333,7 +363,7 @@ One file each under `.github/instructions/`. Frontmatter is `description` plus `
 | projects | `50-Projects/**` | `status` active, waiting, or done. Dates chronological. Done → `90-Archive/50-Projects/`. |
 | people | `60-People/**` | Role, team, systems. Interactions log. Work contact pointer only. |
 | meetings | `70-Meetings/**` | `YYYY-MM-DD Meeting - Topic.md`. Action items are dated tasks. A postmortem links the incident. |
-| knowledge | `80-Knowledge/**` | One concept per note. Update rather than duplicate. |
+| knowledge | `80-Knowledge/**` | One concept per note. Update rather than duplicate. An approved discussion outcome that is not about one system or project lands here as `type: decision`. |
 | worklog | `85-Work-Log/**` | Daily log links out. Support-week notes from the support-week template; handover filled at week end. |
 | archive | `90-Archive/**` | Still searchable. New notes are never created here. |
 
@@ -378,6 +408,10 @@ Support week: "I'm on prod support the week of Jan 4" / "Give me the prod suppor
 
 Links: paste a URL once ("Splunk dashboard for payments: https://…"). Later: "What's the link for the TLM portal?"
 
+Think out loud without filing anything: `/discussion-mode`, or "let's discuss whether to raise the pool size". It reads the notes and answers, but writes nothing for the rest of the chat. When you are ready, "save the outcome" — it shows a 3–6 line summary and files it only after you approve, or files the summary you wrote yourself. Walk away without saving and nothing was kept.
+
+If what you send is thin, it asks a question instead of filing a half-note. Say "save it" or "don't know" and it files what it has with `TBD` in the gap. Anything you left hanging comes back once before the chat ends, and `/notes-maintenance` lists `TBD` notes later.
+
 Also: system facts, runbook steps, meeting decisions with an owner and a date. "Plan this month" or `/notes-maintenance`. Imports go in `_staging/`, then "import my staging folder". "Keep answers shorter" edits preferences and sticks.
 
 Never paste passwords or customer data. If a skill does not load, check Agent mode and `chat.useAgentSkills`, or say "use the capture-workflow skill". Ticket ids and exact error strings are what make the next search a single `rg -m 3` of one known-errors file. Answers stay the same length as the vault grows. Resolved incidents older than 90 days move to the archive; say "check archive" to search those notes. Nothing is deleted. Archive the example incident once real ones exist.
@@ -385,6 +419,6 @@ Never paste passwords or customer data. If a skill does not load, check Agent mo
 ## Finish
 
 1. Print the final tree.
-2. Confirm three `SKILL.md` files have `name` matching the folder and a `description`, and that none sets `disable-model-invocation`. Confirm `copilot-instructions.md` is under 50 lines, every area file has the right `applyTo`, templates exist, `.vscode/settings.json` matches the block above, and `_system/rebuild-indexes.sh` has been run so `_system/index/` exists. There is no single `index.md` and no vault-wide `Known Errors.md`.
+2. Confirm four `SKILL.md` files have `name` matching the folder and a `description`, and that none sets `disable-model-invocation`. Confirm `copilot-instructions.md` is under 50 lines, every area file has the right `applyTo`, templates exist, `.vscode/settings.json` matches the block above, and `_system/rebuild-indexes.sh` has been run so `_system/index/` exists. There is no single `index.md` and no vault-wide `Known Errors.md`.
 3. Print the usage guide.
 4. Tell me to capture later from Copilot Agent mode in this workspace.
