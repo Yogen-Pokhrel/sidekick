@@ -11,10 +11,21 @@ Copilot injects `copilot-instructions.md` and every skill's `name` + `descriptio
 - `copilot-instructions.md`: under 50 lines. No procedures.
 - Each skill `description`: under 50 words. `SKILL.md`: a checklist, under 40 lines. Do not repeat supporting-file text inside `SKILL.md`.
 - One supporting file per turn. Read only the area-instructions file for the folder you are writing.
-- Indexes are **grep targets**. Never Read `index.md`, `aliases.md`, `Links.md`, or `Known Errors.md` whole.
-- Open a note only when the grep row lacks the steps. One link hop maximum. Never two.
-- Cap a retrieval: 1 index grep, 1 notes grep only on a miss, 3 notes, 3 matches.
-- Capture replies are 1–2 lines. Do not echo note bodies into chat.
+- Catalogs are **grep targets**, never Read whole: `_system/index/`, `_system/aliases.md`, `Links.md`, `10-Incidents/known-errors/`, area `README.md`. Append a line; do not open the file to append.
+- Every search is `rg -m 3` (stop after 3 matches). Answer from the matching line when it has the cause and the fix. Open one note only when that line has no steps. One hop maximum. Never two.
+- Cap a retrieval: 1 catalog grep, then stop on a hit. On a miss, at most one more `rg -m 3` of hot filenames. No vault-wide grep. No semantic or workspace search.
+- Capture replies are 1–2 lines. Do not echo note bodies into chat. Answer length stays flat as the vault grows; only the matching lines enter the chat.
+
+## Scale
+
+Months of heavy use must not slow answers. A single error code still greps in milliseconds. The chat gets slow when a whole catalog or a pile of note bodies enters the model. These rules keep the text per question capped.
+
+- **Hot set.** `10-Incidents/` holds open incidents and incidents resolved in the last 90 days. Older resolved notes move to `90-Archive/10-Incidents/YYYY/` during maintenance, after you confirm the list. The known-error line stays in the hot file, so a later "have we seen this" does not open the archive. Archive is searched only when you say "check archive" or "search everything".
+- **Known errors, one file per system.** `10-Incidents/known-errors/<System>.md`, rows `signature | cause | fix | incident | status`. The fix cell holds the command or workaround, so the row is the answer. No frontmatter. Do not keep one vault-wide Known Errors file. Past 500 data lines, maintenance splits that system into `known-errors/<System>/YYYY.md` and searches the newest year first.
+- **Index shards.** `_system/index/incidents-YYYY.md` (year of `started`), plus `systems.md`, `runbooks.md`, `tasks.md`, `people.md`, `meetings.md`, `projects.md`, `other.md`. Work logs are not indexed; the date is the path. Archived notes are not indexed. Header: `title | type | keys | updated`. Past 500 data lines, split that file and grep the smaller piece: incident shards and known-errors by year, `aliases.md` by first letter, `Links.md` by category.
+- **Notes that retrieval reads whole stay short.** Area `README.md` files are a map: what belongs there, and which shard to grep. Do not add a line per note. A system note's Incident History keeps the 10 newest lines. `Upcoming.md` is open items only and stays under ~150 lines.
+- **Vague questions.** A bare word ("failing", "slow") is not a search. Need an error code, exception, HTTP status, job/queue/table name, ticket id, or a system name. Otherwise ask which system, in one line.
+- **Rebuild.** `_system/rebuild-indexes.sh` rewrites the shards from frontmatter on disk. Maintenance runs the script. It does not Read notes into the chat.
 
 ## Intents
 
@@ -42,7 +53,7 @@ Skills apply only in Agent mode with this folder open. If a skill did not load, 
 ├── Upcoming.md                ← open due dates only
 ├── Links.md
 ├── 00-Inbox/
-├── 10-Incidents/              ← one note per incident; Known Errors.md; README.md
+├── 10-Incidents/              ← hot incidents only; known-errors/<System>.md; README.md
 ├── 20-Systems/                ← README.md
 ├── 30-Runbooks/               ← README.md, Prod Support Week Checklist.md, Prod Support Rotation.md
 ├── 40-Tasks/                  ← README.md, Recurring/
@@ -58,8 +69,9 @@ Skills apply only in Agent mode with this folder open. If a skill did not load, 
 └── _system/
     ├── conventions.md
     ├── preferences.md
-    ├── index.md               ← title | type | keys | updated
+    ├── index/                 ← shards; incidents-YYYY.md; grep, never Read
     ├── aliases.md             ← alias | note title
+    ├── rebuild-indexes.sh
     └── changelog.md
 ```
 
@@ -71,7 +83,9 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 {
   "github.copilot.chat.codeGeneration.useInstructionFiles": true,
   "chat.useAgentSkills": true,
-  "chat.instructionsFilesLocations": { ".github/instructions": true }
+  "chat.instructionsFilesLocations": { ".github/instructions": true },
+  "search.exclude": { "**/90-Archive/**": true },
+  "files.watcherExclude": { "**/90-Archive/**": true }
 }
 ```
 
@@ -81,7 +95,7 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 
 **Map.** One line per top-level folder.
 
-**Route.** Workflows live in `.github/skills/`. Capture → `capture-workflow`. Retrieve → `retrieval-format`. Maintain → `notes-maintenance`. Mixed: capture, then retrieve. Answer-style preferences → edit `_system/preferences.md`. Before writing into an area, Read that area's file in `.github/instructions/`. Area files override this one. Do not scan all notes; retrieval greps `_system/` indexes.
+**Route.** Workflows live in `.github/skills/`. Capture → `capture-workflow`. Retrieve → `retrieval-format`. Maintain → `notes-maintenance`. Mixed: capture, then retrieve. Answer-style preferences → edit `_system/preferences.md`. Before writing into an area, Read that area's file in `.github/instructions/`. Area files override this one. Do not scan all notes. Retrieval greps one shard under `_system/index/` with `rg -m 3` and stops. Never Read a catalog file whole. Do not search `90-Archive/` unless I ask.
 
 **Hard rules.**
 
@@ -92,7 +106,8 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 - Error text, codes, job/queue/table names, and commands stay verbatim in code blocks. They are the future search keys.
 - One changelog line per move, rename, merge, split, or archive.
 - The note template is the schema. Read `_system/conventions.md` only when the template has no field for what you are writing.
-- Short chat. The notes are the record.
+- Catalogs (`_system/index/`, `aliases.md`, `Links.md`, `known-errors/`, area `README.md`) are append-or-grep only. `rg -m 3`. Never Read one whole. Answer from the matching line.
+- Short chat. The notes are the record. The vault's age does not lengthen the reply.
 
 ## Skill: capture-workflow
 
@@ -105,13 +120,13 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 1. Classify: incident, incident update, task, recurring task, completion, link, meeting, system, runbook, person, project, decision, knowledge, work-log, preference.
 2. Preference → edit `_system/preferences.md`, one line, stop.
 3. Incident → `incidents.md`. Due date, recurrence, or completion → `tasks.md`. Any URL, including inside an incident or meeting → `links.md`.
-4. Grep `_system/index.md` and `_system/aliases.md` for the title, ticket id, and alias. Update the existing note. Do not create a second one.
+4. `rg -m 3` `_system/index/` and `_system/aliases.md` for the title, ticket id, and alias. On a miss, `rg --files -g '*<ticket or title>*'` once. Update the existing note. Do not create a second one. Do not Read the index.
 5. On create: pick the folder, Read that one area file, fill the matching `_templates/` file.
 6. Stamp real dates. Resolve "next Friday" to `YYYY-MM-DD` and keep the phrase: "next Friday (2026-07-17)".
 7. New person or system name variant → `aliases` in frontmatter and one line in `_system/aliases.md` (`pay-api | Payments API`).
-8. Link the systems, people, projects, and incidents. One line on the area's `README.md`. `Home.md` only when a new top-level area appears.
+8. Link the systems, people, projects, and incidents inside the notes. Do not append a catalog line to an area `README.md`. `Home.md` only when a new top-level area appears.
 9. Work done today → one line in `85-Work-Log/YYYY-MM-DD.md` (create from the daily-log template if missing).
-10. Index line: `title | type | keys | updated`. `keys` are error codes, ticket ids, aliases, and words I would type. Bump it on edit.
+10. Append an index line to the matching shard: `title | type | keys | updated`. `keys` are error codes, ticket ids, aliases, and words I would type. Incidents go to `incidents-YYYY.md` for the year they started. Skip work logs. Do not Read the shard. Bump the line on edit.
 11. A file on disk → `attachments.md`. A note past ~300 lines, a duplicate, or a misfile → `reorganization.md`.
 12. Unclear folder → `00-Inbox/` plus "needs filing".
 13. Reply in 1–2 lines: what, where, which links. Do not paste the note back.
@@ -122,9 +137,9 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 - Template sections. Unknowns stay `TBD`. Do not invent.
 - Extra frontmatter: `incident_id`, `severity`, `status` (`open` | `mitigated` | `resolved`), `systems`, `root_cause_category` (`code` | `config` | `infra` | `network` | `database` | `data` | `dependency/vendor` | `capacity` | `certificate/expiry` | `access/permissions` | `batch/job` | `human-error` | `unknown`), `started`, `resolved`, `keys`.
 - An update finds the open incident by ticket, system, symptom, or recency and appends. It does not create a second note. Append timeline lines; do not rewrite earlier ones.
-- When a cause or fix arrives, add one row to `10-Incidents/Known Errors.md`: `signature | system | cause | fix | incident | status`. One line. This row is what retrieval greps.
-- One line on the system note's Incident History.
-- Then run the incident route in `retrieval-format/incident-search.md`. On a hit: link it and reply "Similar: [Title](<path>) — fixed by …".
+- When a cause or fix arrives, append one row to `10-Incidents/known-errors/<System>.md`. Create the file with the header if missing. Do not read it first. `signature | cause | fix | incident | status`. The fix cell is the command or one-line workaround plus the incident link. This row is what retrieval greps, and it answers without opening the note.
+- Incident History on the system note: one new line, 10 lines maximum. Past 10, delete the oldest line in that section only. The incident note and the known-error row stay.
+- Then run the incident route in `retrieval-format/incident-search.md`. On a hit: reply from the known-error row, "Similar: [Title](<path>) — fixed by …". Do not open the older incident unless its row has no fix.
 - Follow-ups become tasks. If a reusable procedure fell out, offer in one line to update a runbook.
 
 **tasks.md:**
@@ -137,14 +152,14 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 
 **links.md:**
 
-- One row in `Links.md`: `Name | URL | purpose | system | keywords | added`, under Dashboards & Monitoring, Logs, Runbooks & Wiki, Repos & Pipelines, Ticketing, Portals & Forms, Docs & Specs, or Other.
+- One row in `Links.md`: `Name | URL | purpose | system | keywords | added`, under Dashboards & Monitoring, Logs, Runbooks & Wiki, Repos & Pipelines, Ticketing, Portals & Forms, Docs & Specs, or Other. Find an existing URL with `rg -m 3`. Append or update that row. Do not Read `Links.md`.
 - Keywords are every word I might ask with. No description → infer from the URL and the sentence, mark `(verify)`, do not open internal URLs.
 - Also put `[Name](url)` on the system, task, runbook, or incident that uses it.
 - Same URL ignoring tracking params → update that row. A replacement URL keeps the old one in a Previous line. Strip secrets.
 
 **attachments.md:** Copy into `_attachments/YYYY-MM-DD-description.ext`. From the incident or system note, embed images with `![description](<../_attachments/…>)` and link other files with `[name](<../_attachments/…>)`, transcribe searchable error text, list paths under `attachments`. Redact. If the file is mostly sensitive data, do not save it; say so.
 
-**reorganization.md:** Split a note past ~300 lines. Merge duplicate incidents into the earliest note. On any rename or move, grep all notes for the old filename and update every link path that points to it. Archive under `90-Archive/` with the same subpath. One changelog line.
+**reorganization.md:** Split a note past ~300 lines. Merge duplicate incidents into the earliest note. On any rename or move, `rg -l` the exact old filename and edit only the matching files. Do not read the rest of the vault. Archive under `90-Archive/` with the same subpath. One changelog line.
 
 ## Skill: retrieval-format
 
@@ -155,31 +170,34 @@ Create every folder and file. `.gitkeep` in empty folders. `.gitignore`: OS junk
 **SKILL.md:**
 
 1. Read `_system/preferences.md` and follow it.
-2. Route. Grep. Stop on a hit. Do not Read index files whole. Do not grep all notes on a hit.
+2. Route. `rg -m 3`. Stop on a hit. Do not Read index files whole. Do not grep all notes on a hit. Do not use semantic or workspace search.
 
 | Question | Grep | Stop |
 |---|---|---|
-| Past incident, pasted error, how did we fix | follow `incident-search.md` | strong row |
-| Link, dashboard, portal | `Links.md` name, keywords, system | `[Name](url)` plus one line. Up to 3. `(verify)` or older than a year: say so. None: "No link saved." Never invent a URL. |
-| Due, overdue, when is | `Upcoming.md` | That file is the answer. Overdue first. Do not rescan notes. |
-| Who owns, who is | `_system/aliases.md`, then that one note | alias line |
-| Checklist, how do I | `_system/index.md` `keys`, then that runbook | steps verbatim. If a support week is starting, one line offering a `85-Work-Log/Support Weeks/` note. |
-| What happened on a date | that `85-Work-Log/YYYY-MM-DD.md` | |
-| Anything else | `_system/index.md` `keys` | open at most 3 notes |
+| Past incident, pasted error, how did we fix | follow `incident-search.md` | the known-error row |
+| Link, dashboard, portal | `rg -m 3` `Links.md` name, keywords, system | `[Name](url)` plus one line. Up to 3. `(verify)` or older than a year: say so. None: "No link saved." Never invent a URL. |
+| Due, overdue, when is | `Upcoming.md` | That file is the answer. Overdue first. Do not rescan notes. If it is over ~150 lines, show overdue and this month only. |
+| Who owns, who is | `rg -m 3` `_system/aliases.md`, then that one note | alias line |
+| Checklist, how do I | `rg -m 3` `_system/index/runbooks.md` `keys`, then that runbook | steps verbatim. If a support week is starting, one line offering a `85-Work-Log/Support Weeks/` note. |
+| What happened on a date | that `85-Work-Log/YYYY-MM-DD.md` | Open that file only. Do not scan the folder. |
+| Anything else | `rg -m 3` the one matching shard under `_system/index/` | open at most 1 note, and only if the line lacks the answer |
 
-3. On a miss only: one `rg` of `.md` notes, excluding `_templates/`, `.github/`, `_system/`, `85-Work-Log/`, `README.md`. If still empty, grep `90-Archive/`.
+3. On a miss: stop. Say nothing is saved. Do not grep the vault and do not grep `90-Archive/`. Offer "check archive" or "search everything" in one line, and run that only after I accept. An accepted archive search is `rg -m 3` of filenames, then one note.
 4. Open a linked note only when this note lacks the answer. One hop.
 5. Newer `updated` wins. Name the older conflict and link both. A runbook or system note older than a year: "may be stale — last updated YYYY-MM-DD; verify before running."
-6. Answer first. End with `Sources:` as markdown links. If nothing exists, say so. Do not fabricate.
+6. Answer first. End with `Sources:` as markdown links. If nothing exists, say so. Do not fabricate. A larger vault does not mean a longer answer.
 
 **incident-search.md:**
 
-- From the message, take system aliases, error codes, exception names, HTTP status, job/queue/table names, and symptom words. Treat timeout, 504, latency, and hung as the same key.
-- Grep `10-Incidents/Known Errors.md` for the signature. Same signature and same system → stop. Open that one incident and return its numbered steps.
-- Otherwise grep `10-Incidents/` filenames and Symptoms sections, then `90-Archive/`. Skip work logs and meetings.
-- Rank what you return: same signature + system, then same signature other system, then same system similar symptom, then symptom only. Say which rank it is.
-- At most 3: title, date, one-line cause, numbered commands, workaround, open follow-ups. If it has recurred: "3rd since YYYY-MM-DD — fix still open: [Task](<path>)".
-- No hit: "No matching past incident." Name the closest runbook or system from the index. Do not open it unless asked.
+- From the message, take the system alias, error codes, exception names, HTTP status, job/queue/table names, and ticket id. Treat timeout, 504, latency, and hung as the same key.
+- A vague symptom alone ("slow", "failing") is not a search. Ask which system, in one line, and stop.
+- Known system: `rg -m 3` only in `10-Incidents/known-errors/<System>.md` (or the newest `known-errors/<System>/YYYY.md` if split). Do not Read that file. On a miss, the previous year once, then stop.
+- No known system, but a distinctive key: `rg -m 3` across `10-Incidents/known-errors/`. If 3 matches came back, say so and ask for the system. Do not keep scanning.
+- Same signature and same system → stop. If the fix cell has the command or workaround, answer from that row. Open the incident note only when the fix cell is empty or I asked for steps, "everything", or "full history".
+- On a miss: `rg -m 3` of filenames in `10-Incidents/` only. Skip `known-errors/` and `90-Archive/`. Do not grep note bodies across the folder. A filename hit: open that one note.
+- Still nothing: "No matching past incident." Name the closest runbook or system from one index grep. Do not open it unless asked. Offer "check archive" in one line; run it only if I accept. That search is `rg -m 3` filenames in `90-Archive/10-Incidents/`, then one note.
+- Rank what you return: same signature + system, then same signature other system, then same system similar symptom. Say which rank it is.
+- At most 3: title, date, one-line cause, the fix from the row, open follow-ups. Numbered commands come from the row, or from the one open note. Recurrence is `rg -c` on that system's known-errors file (a count, not the file): "3rd since YYYY-MM-DD — fix still open: [Task](<path>)". If the count hit the cap, say "at least 3".
 
 ## Skill: notes-maintenance
 
@@ -191,11 +209,12 @@ List bulk moves and archives and wait for confirmation before executing them.
 
 - Inbox: classify, move, link, index line, alias line.
 - `_staging/`: capture in batches; originals to `90-Archive/_staging-originals/` so `_staging/` ends empty. Redact first.
-- Rebuild `Upcoming.md` from open `- [ ]` items with a `due:` date (`rg "^- \[ \].*due: "`). Each recurring note has exactly one future instance.
-- On request: month plan, open or `TBD` incidents, trend by system and cause (save a report note only if asked).
-- Register note URLs missing from `Links.md`. List `(verify)` rows.
-- Rebuild `index.md` and `aliases.md` from notes. Rebuild `Known Errors.md` from incident notes.
-- Flag orphans, runbooks and systems not updated in 180+ days, and duplicate incidents. Broken-link steps go in `link-repair.md`: grep the old filename, rewrite each link path relative to the note it sits in, one changelog line.
+- Rebuild `Upcoming.md` from open `- [ ]` items with a `due:` date (`rg "^- \[ \].*due: "`). Each recurring note has exactly one future instance. The rebuilt file stays under ~150 lines.
+- On request: month plan, open or `TBD` incidents, trend by system and cause (save a report note only if asked). Trends read known-error rows via `rg`, not incident bodies.
+- Register note URLs missing from `Links.md`. List `(verify)` rows. Use `rg`; do not Read `Links.md` whole.
+- Rebuild shards by running `_system/rebuild-indexes.sh`. Do not Read notes to rebuild. Do not rebuild known-errors from note bodies; those rows are written at capture.
+- List resolved incidents still in `10-Incidents/` whose resolved date is older than 90 days. Wait for confirmation. Move them to `90-Archive/10-Incidents/YYYY/` (year of `started`). Leave the known-error row and update its link. Then run the rebuild script so archived notes drop out of the index. Work logs older than a year can be archived the same way, after confirmation.
+- Flag orphans, runbooks and systems not updated in 180+ days, and duplicate incidents. Broken-link steps go in `link-repair.md`: `rg -l` the old filename, rewrite each matching link path relative to the note it sits in, one changelog line. A catalog file over 500 data lines gets split (known-errors by year, `Links.md` by category, `aliases.md` by first letter).
 
 ## Conventions, preferences, indexes
 
@@ -236,13 +255,52 @@ Every note has at least one link. Every incident links one system. Repeat the co
 - End with `Sources:`.
 - Empty "Per-topic overrides" section for later.
 
-`index.md`**:** `title | type | keys | updated`. One line per note. No summaries.
+`index/`**:** one shard per type, incidents split by year. Header `title | type | keys | updated`. One line per hot note. No summaries. No work logs. No archived notes. Grep with `rg -m 3`; never Read a shard.
 
-`aliases.md`**:** `alias | Note Title`.
+`aliases.md`**:** `alias | Note Title`. Grep; never Read whole.
+
+`rebuild-indexes.sh` — run once at the end of phase 1, and whenever maintenance rebuilds. It reads frontmatter on disk and writes shards. It does not print note bodies.
+
+```bash
+#!/usr/bin/env bash
+# Rewrite _system/index shards from note frontmatter.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python3 - <<'PY'
+import re
+from pathlib import Path
+root = Path(".")
+out = root / "_system" / "index"
+out.mkdir(parents=True, exist_ok=True)
+skip_dir = {".git", ".github", "_templates", "_system", "90-Archive", "85-Work-Log", "_attachments", "_staging", "known-errors"}
+skip_file = {"README.md", "Home.md", "Upcoming.md", "Links.md", "How To Use Sidekick.md"}
+type_shard = {"incident": "incidents", "system": "systems", "runbook": "runbooks", "checklist": "runbooks", "recurring-task": "tasks", "project": "projects", "person": "people", "team": "people", "meeting": "meetings"}
+fm = re.compile(r"^---\n(.*?)\n---", re.S)
+shards = {}
+for p in root.rglob("*.md"):
+    if any(part in skip_dir for part in p.parts) or p.name in skip_file:
+        continue
+    m = fm.match(p.read_text(errors="ignore"))
+    if not m:
+        continue
+    meta = {}
+    for line in m.group(1).splitlines():
+        if ":" in line and not line.startswith(" "):
+            k, v = line.split(":", 1)
+            meta[k.strip()] = v.strip()
+    kind = type_shard.get(meta.get("type", "note"), "other")
+    name = f"incidents-{meta.get('started', meta.get('created', '0000'))[:4]}" if kind == "incidents" else kind
+    shards.setdefault(name, []).append(f"{p.stem} | {meta.get('type', 'note')} | {meta.get('keys', '')} | {meta.get('updated', '')}")
+for name, lines in shards.items():
+    (out / f"{name}.md").write_text("title | type | keys | updated\n" + "\n".join(sorted(lines)) + ("\n" if lines else ""))
+if not shards:
+    (out / "other.md").write_text("title | type | keys | updated\n")
+PY
+```
 
 `changelog.md`**:** one line per structural change: date, verb, from, to.
 
-`Upcoming.md`**:** Overdue, then one heading per month. Open tasks only, each with its `due:` date and a link to its note. A one-line note that maintenance rebuilds it.
+`Upcoming.md`**:** Overdue, then one heading per month. Open tasks only, each with its `due:` date and a link to its note. A one-line note that maintenance rebuilds it. Retrieval reads this file whole, so it stays under ~150 lines.
 
 `Links.md`**:** one-line purpose, then the category headings, each with an empty table `Name | URL | purpose | system | keywords | added`.
 
@@ -268,7 +326,7 @@ One file each under `.github/instructions/`. Frontmatter is `description` plus `
 | File | applyTo | Delta |
 |---|---|---|
 | inbox | `00-Inbox/**` | Unfiled. One-line "needs filing". |
-| incidents | `10-Incidents/**` | Template required. Errors verbatim. Append timeline. Status moves open → mitigated → resolved. Update Known Errors and the system Incident History. |
+| incidents | `10-Incidents/**` | Template required. Errors verbatim. Append timeline. Status moves open → mitigated → resolved. Append that system's known-errors row; do not read the file. Incident History on the system note stays at most 10 lines. |
 | systems | `20-Systems/**` | One note per system. Every alias in frontmatter and `aliases.md`. Dashboards are links, not credentials. |
 | runbooks | `30-Runbooks/**` | Numbered copy-paste steps, verification, rollback. On a procedure change, update the runbook and link the incident. |
 | tasks | `40-Tasks/**` | One open future instance per recurring note. Never delete Completion History rows. |
@@ -281,12 +339,12 @@ One file each under `.github/instructions/`. Frontmatter is `description` plus `
 
 ## Seed
 
-- `Home.md` links each area's `README.md`, Upcoming, Links, Known Errors, the checklist, and the rotation, plus a short layout paragraph.
-- Each area `README.md` is that folder's table of contents: one line on what belongs there, then empty headings (Incidents: By System, By Root Cause, By Month, Open).
+- `Home.md` links each area's `README.md`, Upcoming, Links, `10-Incidents/known-errors/`, the checklist, and the rotation, plus a short layout paragraph.
+- Each area `README.md` is a short map, under ~40 lines: one line on what belongs there, and which index shard to grep. Not a catalog of every note. Incidents README headings: Open, Recent. Full history is the known-errors files.
 - `Prod Support Week Checklist.md`: a starter marked **starter — replace in the interview**. Start: access, handover, open incidents, jobs, changes. Daily: dashboards, batches, error alerts, queues, certificate alerts, ticket queue. End: handover, open-incident summary, runbooks touched.
 - `40-Tasks/Recurring/TLM Task.md` with placeholders.
-- One example incident tagged `example` (expired-certificate batch failure) with a system note and a Known Errors row. The usage guide says to archive it once real incidents exist.
-- `80-Knowledge/How Sidekick Works.md`: Agent mode, this folder open; `.github/`, `.vscode/`, and `_system/` are operational.
+- One example incident tagged `example` (expired-certificate batch failure) with a system note and a row in that system's `known-errors/` file. The usage guide says to archive it once real incidents exist.
+- `80-Knowledge/How Sidekick Works.md`: Agent mode, this folder open; `.github/`, `.vscode/`, and `_system/` are operational. Indexes are sharded and grepped, never loaded whole. Resolved incidents older than 90 days are archived; the known-error row stays.
 
 ## Interview
 
@@ -322,11 +380,11 @@ Links: paste a URL once ("Splunk dashboard for payments: https://…"). Later: "
 
 Also: system facts, runbook steps, meeting decisions with an owner and a date. "Plan this month" or `/notes-maintenance`. Imports go in `_staging/`, then "import my staging folder". "Keep answers shorter" edits preferences and sticks.
 
-Never paste passwords or customer data. If a skill does not load, check Agent mode and `chat.useAgentSkills`, or say "use the capture-workflow skill". Ticket ids and exact error strings are what make the next search a single grep. Nothing is deleted; it is archived. Archive the example incident once real ones exist.
+Never paste passwords or customer data. If a skill does not load, check Agent mode and `chat.useAgentSkills`, or say "use the capture-workflow skill". Ticket ids and exact error strings are what make the next search a single `rg -m 3` of one known-errors file. Answers stay the same length as the vault grows. Resolved incidents older than 90 days move to the archive; say "check archive" to search those notes. Nothing is deleted. Archive the example incident once real ones exist.
 
 ## Finish
 
 1. Print the final tree.
-2. Confirm three `SKILL.md` files have `name` matching the folder and a `description`, and that none sets `disable-model-invocation`. Confirm `copilot-instructions.md` is under 50 lines, every area file has the right `applyTo`, templates exist, and `.vscode/settings.json` matches the block above.
+2. Confirm three `SKILL.md` files have `name` matching the folder and a `description`, and that none sets `disable-model-invocation`. Confirm `copilot-instructions.md` is under 50 lines, every area file has the right `applyTo`, templates exist, `.vscode/settings.json` matches the block above, and `_system/rebuild-indexes.sh` has been run so `_system/index/` exists. There is no single `index.md` and no vault-wide `Known Errors.md`.
 3. Print the usage guide.
 4. Tell me to capture later from Copilot Agent mode in this workspace.

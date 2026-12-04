@@ -28,6 +28,17 @@ There is no app or server. Sidekick has two parts:
 
 You talk to Copilot Chat in VS Code, and Copilot reads and writes the notes for you.
 
+## Staying fast as the notes grow
+
+A question does not get slower just because the folder is older. Copilot searches one small index and stops. It does not load the vault into the chat.
+
+- Past fixes live in `10-Incidents/known-errors/`, one file per system, one line per incident (the error, the cause, and the fix). A question greps that file and returns at most three lines. The full incident note is opened only when that line has no steps.
+- The search index is split by type, and incidents are split by year. Daily logs are not in the index. A date question opens that one day's file.
+- `10-Incidents/` keeps open incidents and ones resolved in the last 90 days. Older resolved notes move to `90-Archive/` during housekeeping, after you confirm. The known-error line stays, so "have we seen this error?" still answers. Say "check archive" when you want those older notes opened.
+- Area home pages stay short maps. A system note keeps the last 10 incidents, not the full history.
+
+Housekeeping rebuilds the indexes with `_system/rebuild-indexes.sh` on disk, so that job does not read every note into the chat.
+
 ## What's in this repo right now
 
 This repo has one file: [`sidekick-setup-prompt-copilot-format.md`](sidekick-setup-prompt-copilot-format.md). It is a one-time **setup prompt**. When you give it to Copilot, Copilot builds the whole Sidekick (folders, templates, instructions, and skills) in an empty folder, and then interviews you to fit it to your job.
@@ -97,7 +108,7 @@ Put exports from OneNote, Confluence, Word, email, or tickets into `_staging/` (
 - **Follow your company's data policy.** Check whether you are allowed to keep work notes locally or in a git repo, and don't push your notes to a public remote.
 - **Include ticket IDs and exact error text.** They make future searches fast and accurate. Sidekick keeps them word for word.
 - **Write the way you talk.** Words like "next Friday" or "mid-month" are turned into real dates.
-- **Nothing is deleted.** Old notes are moved to `90-Archive/` and can still be searched.
+- **Nothing is deleted.** Old notes are moved to `90-Archive/`. Everyday questions use the indexes. Say "check archive" to search older notes.
 - **Archive the example incident** that setup creates once you have real ones.
 - **Keep one Sidekick per person.** It is built around one person's role, systems, and preferences.
 
@@ -106,7 +117,7 @@ Put exports from OneNote, Confluence, Word, email, or tickets into `_staging/` (
 | Folder | What goes there |
 |---|---|
 | `00-Inbox/` | Items that haven't been filed yet |
-| `10-Incidents/` | One note per incident, plus `Known Errors.md` (error, cause, fix) |
+| `10-Incidents/` | Open incidents and ones resolved in the last 90 days, plus `known-errors/` (one file per system: error, cause, fix) |
 | `20-Systems/` | One note per system or service |
 | `30-Runbooks/` | Step-by-step procedures, the support checklist, and the rotation |
 | `40-Tasks/` | Tasks and recurring obligations |
@@ -115,14 +126,14 @@ Put exports from OneNote, Confluence, Word, email, or tickets into `_staging/` (
 | `70-Meetings/` | Meeting notes and decisions |
 | `80-Knowledge/` | General how-tos and concepts |
 | `85-Work-Log/` | Daily logs and support-week notes |
-| `90-Archive/` | Old notes (still searchable) |
+| `90-Archive/` | Older notes. Not scanned unless you say "check archive" |
 | `_attachments/` | Screenshots and files |
 | `_staging/` | Drop zone for imports |
 | `_templates/` | Note templates |
-| `_system/` | Search indexes, conventions, answer preferences, changelog |
+| `_system/` | Search indexes split by type, conventions, answer preferences, changelog. A script rebuilds the indexes |
 | `.github/` | Copilot instructions and skills (the "brain") |
 
-`Home.md` is the starting page, `Upcoming.md` lists open due dates, and `Links.md` holds every saved URL. Each area folder has a `README.md` that lists its notes.
+`Home.md` is the starting page, `Upcoming.md` lists open due dates, and `Links.md` holds every saved URL. Each area folder has a short `README.md`. The index, not the README, is the catalog of notes.
 
 ## Troubleshooting
 
